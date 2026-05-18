@@ -227,12 +227,8 @@ class ImapMailboxClient
         if (!empty($structure->parts) && is_array($structure->parts)) {
             foreach ($structure->parts as $index => $part) {
                 [$partText, $partHtml] = $this->extractBodies($messageNo, $part, $partNumber === '' ? (string) ($index + 1) : $partNumber . '.' . ($index + 1));
-                if ($textBody === '' && $partText !== '') {
-                    $textBody = $partText;
-                }
-                if ($htmlBody === '' && $partHtml !== '') {
-                    $htmlBody = $partHtml;
-                }
+                $textBody = $this->preferRicherBody($textBody, $partText, false);
+                $htmlBody = $this->preferRicherBody($htmlBody, $partHtml, true);
             }
 
             return [$textBody, $htmlBody];
@@ -260,6 +256,41 @@ class ImapMailboxClient
         }
 
         return [$textBody, $htmlBody];
+    }
+
+    private function preferRicherBody(string $current, string $candidate, bool $html = false): string
+    {
+        $current = trim($current);
+        $candidate = trim($candidate);
+
+        if ($candidate === '') {
+            return $current;
+        }
+        if ($current === '') {
+            return $candidate;
+        }
+
+        return $this->bodyCandidateScore($candidate, $html) > $this->bodyCandidateScore($current, $html)
+            ? $candidate
+            : $current;
+    }
+
+    private function bodyCandidateScore(string $body, bool $html = false): int
+    {
+        $body = trim($body);
+        if ($body === '') {
+            return 0;
+        }
+
+        $normalized = $html ? MimeDecoder::convertHtmlToText($body) : MimeDecoder::normalizeText($body);
+        $normalized = trim($normalized);
+        if ($normalized === '') {
+            return 0;
+        }
+
+        return function_exists('mb_strlen')
+            ? mb_strlen($normalized, 'UTF-8')
+            : strlen($normalized);
     }
 
     private function requireStream()

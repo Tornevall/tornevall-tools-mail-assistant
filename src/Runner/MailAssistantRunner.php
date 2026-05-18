@@ -386,6 +386,33 @@ class MailAssistantRunner
                         // Normalize subject: remove configured prefixes
                         $message['subject'] = $this->normalizeSubjectLine($message['subject'], $mailbox);
 
+                        $ignoredSenderDecision = $this->evaluateIgnoredSender($mailbox, $message);
+                        if (!empty($ignoredSenderDecision['skip'])) {
+                            $mailboxSummary['skipped']++;
+                            $mailboxSummary['ignored_sender_skipped'] = (int) (($mailboxSummary['ignored_sender_skipped'] ?? 0) + 1);
+                            $summary['messages_skipped']++;
+                            $summary['messages_ignored_sender_skipped'] = (int) (($summary['messages_ignored_sender_skipped'] ?? 0) + 1);
+
+                            $this->rememberIgnoredMessageStateLocally($mailboxSummary, $message, (string) ($ignoredSenderDecision['reason'] ?? 'ignored_sender_match'), $dryRun, [
+                                'ignored_sender_email' => (string) ($ignoredSenderDecision['email'] ?? ''),
+                                'ignored_sender_label' => (string) ($ignoredSenderDecision['label'] ?? ''),
+                            ]);
+                            $this->recordMessageResult($mailboxSummary, $message, 'skipped', (string) ($ignoredSenderDecision['reason'] ?? 'ignored_sender_match'), [
+                                'ignored_sender_email' => (string) ($ignoredSenderDecision['email'] ?? ''),
+                                'ignored_sender_label' => (string) ($ignoredSenderDecision['label'] ?? ''),
+                            ]);
+                            $this->logger->info('Message skipped because sender is configured on the mailbox ignore list.', [
+                                'mailbox' => $mailbox['name'] ?? null,
+                                'uid' => $message['uid'] ?? null,
+                                'message_id' => $message['message_id'] ?? null,
+                                'ignored_sender_email' => $ignoredSenderDecision['email'] ?? null,
+                            ]);
+                            if (!$dryRun) {
+                                $imap->markSeen((int) $message['uid']);
+                            }
+                            continue;
+                        }
+
                         $this->reportDiscoveredUnreadMessage($mailboxSummary, $message, $dryRun);
 
                         if (!empty($spamDecision['skip'])) {
@@ -2192,6 +2219,105 @@ class MailAssistantRunner
             'message_id' => $message['message_id'] ?? null,
             'reason' => $reason,
         ]);
+    }
+
+    private function evaluateIgnoredSender(array $mailbox, array $message): array
+    {
+        $defaults = (array) ($mailbox['defaults'] ?? []);
+        $ignoredSenders = array_values((array) (($defaults['ignored_senders'] ?? null) ?: []));
+        if (!count($ignoredSenders)) {
+            return ['skip' => false];
+        }
+
+        $senderEmail = $this->extractEmailAddress((string) ($message['from'] ?? ''));
+        if ($senderEmail === '') {
+            return ['skip' => false];
+        }
+
+        foreach ($ignoredSenders as $ignoredSender) {
+            if (!is_array($ignoredSender)) {
+                continue;
+            }
+
+            $ignoredEmail = $this->normalizeEmailAddress((string) ($ignoredSender['email'] ?? ''));
+            if ($ignoredEmail === '' || $ignoredEmail !== $senderEmail) {
+                continue;
+            }
+
+            return [
+                'skip' => true,
+                'reason' => 'ignored_sender_match',
+                'email' => $ignoredEmail,
+                'label' => (string) (($ignoredSender['label'] ?? null) ?: $ignoredEmail),
+            ];
+        }
+
+        return ['skip' => false];
+    }
+
+    private function rememberIgnoredMessageStateLocally(array &$mailboxSummary, array $message, string $reason, bool $dryRun, array $extra = []): void
+    {
+        $messageKey = $this->resolveMessageKey($message);
+        if ($messageKey === '') {
+            return;
+        }
+
+        $record = [
+            'message_id' => (string) ($message['message_id'] ?? ''),
+            'thread_key' => $this->resolveThreadKey($message),
+            'subject_normalized' => (string) (($message['subject_normalized'] ?? null) ?: ''),
+            'in_reply_to' => (string) (($message['in_reply_to'] ?? null) ?: ''),
+            'references' => array_values((array) ($message['references'] ?? [])),
+            'status' => 'ignored',
+            'reason' => $reason,
+            'subject' => (string) ($message['subject'] ?? ''),
+            'from' => (string) ($message['from'] ?? ''),
+            'to' => (string) ($message['to'] ?? ''),
+            'date' => (string) ($message['date'] ?? ''),
+            'uid' => (int) ($message['uid'] ?? 0),
+            'dry_run' => $dryRun,
+            'body_preview' => $this->buildStateMessageBodyPreview($message, 1800),
+            'body_excerpt' => $this->buildStateMessageBodyExcerpt($message),
+        ];
+
+        foreach ($extra as $key => $value) {
+            $record[(string) $key] = $value;
+        }
+
+        $mailboxId = (int) ($mailboxSummary['id'] ?? 0);
+        if (!$dryRun) {
+            $this->messageState->remember($mailboxId, $messageKey, $record);
+        }
+
+        if ($this->includeHistory) {
+            $mailboxSummary['message_state_records'][] = array_merge(['message_key' => $messageKey], $record);
+        }
+    }
+
+    private function extractEmailAddress(string $value): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+
+        if (preg_match('/<\s*([^<>\s]+@[^<>\s]+)\s*>/i', $value, $matches)) {
+            return $this->normalizeEmailAddress((string) ($matches[1] ?? ''));
+        }
+
+        if (preg_match('/([A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})/i', $value, $matches)) {
+            return $this->normalizeEmailAddress((string) ($matches[1] ?? ''));
+        }
+
+        return $this->normalizeEmailAddress($value);
+    }
+
+    private function normalizeEmailAddress(string $value): string
+    {
+        $value = strtolower(trim($value));
+        $value = trim($value, "<> \t\n\r\0\x0B");
+
+        return filter_var($value, FILTER_VALIDATE_EMAIL) ? $value : '';
     }
 
     private function buildStateMessageBodyExcerpt(array $message): string

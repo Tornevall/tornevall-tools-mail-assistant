@@ -9,6 +9,7 @@ This project is intentionally small and can stay **databaseless**:
 - unmatched fallback now supports ordered add-row IF + instruction rules (`defaults.generic_no_match_rules[]`) plus one stricter mailbox-owned last fallback (`defaults.generic_no_match_if` / `generic_no_match_instruction`)
 - outgoing replies can now stamp one stable issue-id tag into the subject (default style: `[Ärende MSA-XXXXXXXX]`) and later replies in the same conversation reuse that same tag instead of appending a new one on every reply
 - the standalone client can now also sync processed inbox threads back into Tools as tracked support cases, with a public case link that can be appended to outgoing replies
+- mailbox-level ignored sender rules now also come from Tools config (`defaults.ignored_senders[]`), so recurring sender emails can be skipped immediately by the standalone runner instead of becoming new follow-up cases again
 - those centralized Tools cases can now also be answered directly from the threaded Tools admin page, so follow-up replies no longer have to be finished only from the standalone dashboard/tool
 - synced Tools cases can now also carry centrally stored full inbound/outbound body content plus source-instance metadata, so Tools admin can show more than just excerpts even when the cronjob runs on another server
 - synced Tools cases now also keep raw inbound headers, parsed header maps, and raw/plain/HTML body variants, so Tools admin can inspect handled and unhandled mail more like a real remote mail client
@@ -16,6 +17,8 @@ This project is intentionally small and can stay **databaseless**:
 - the standalone client now also normalizes case-sync payload text/lengths before they are sent, so malformed mailbox encodings or unexpectedly large fields are much less likely to make one unread message vanish behind a generic Tools-side validation failure
 - the same case-sync transport now also strips empty selected-rule placeholders such as `selected_rule_id=0`, so unmatched/no-rule mail can still become visible in Tools instead of being rejected by optional selected-rule validation
 - the standalone runner now also refreshes one stable local message copy per scanned mail, which makes the dashboard/manual handling flows much less likely to lose the visible body content between runs
+- the standalone web dashboard now renders a lightweight first shell and then loads the heavier Tools config + live unread IMAP preview immediately after page paint, so login no longer feels blocked by the full dashboard build
+- multipart inbound mail parsing now prefers the richest readable MIME body part instead of always keeping the first non-empty part, which makes it much less likely that short wrapper text wins over the real message body
 - local state is still limited to session data, logs, the last run summary, and an optional local message-history file in `storage/`; the actual threaded case archive can now live in Tools
 
 The project is **not** a Laravel app and must stay runnable as plain PHP.
@@ -163,6 +166,7 @@ Current UI features:
 
 - env-driven login/logout
 - AJAX refresh of config/log/last-run panels without reloading the page
+- lightweight first render at login, followed by an immediate AJAX load of the heavier Tools config + live unread IMAP preview
 - AJAX self-test action
 - AJAX-triggered safe dry-run action (reuses the same PHP runner as CLI)
 - mail-client-style activity cards for the latest run instead of only raw JSON blocks

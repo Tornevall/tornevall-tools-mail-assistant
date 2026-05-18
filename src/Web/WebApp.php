@@ -55,9 +55,51 @@ class WebApp
             return;
         }
 
-        $dashboard = $this->buildDashboardPayload();
+        $dashboard = $this->buildInitialDashboardPayload();
 
         $this->render('dashboard', $dashboard);
+    }
+
+    private function buildInitialDashboardPayload(): array
+    {
+        $lastRun = $this->logger->lastRun();
+        $messageState = $this->runner->messageStateSummary();
+        $logLines = $this->logger->tail(25);
+        $messageCopies = $this->loadRecentMessageCopies(30);
+
+        return [
+            'title' => (string) Env::get('MAIL_ASSISTANT_TITLE', 'Mail Support Assistant'),
+            'toolsBaseUrl' => $this->tools->getBaseUrl(),
+            'toolsAdminUrl' => (string) Env::get('MAIL_ASSISTANT_TOOLS_ADMIN_URL', ''),
+            'config' => [],
+            'configError' => $this->tools->hasToken() ? null : 'MAIL_ASSISTANT_TOOLS_TOKEN is not configured yet.',
+            'supportCases' => [],
+            'liveInboxPreview' => [],
+            'lastRun' => $lastRun,
+            'messageState' => $messageState,
+            'logLines' => $logLines,
+            'messageCopies' => $messageCopies,
+            'ui' => [
+                'alerts' => $this->buildAlertSummary([], $lastRun),
+                'overview' => [],
+                'activity' => $this->buildLastRunMailboxCards($lastRun, $messageCopies, [], [], []),
+                'history' => $this->buildHistoryMailboxCards($messageState),
+                'config' => [
+                    'error' => null,
+                    'empty_reason' => $this->tools->hasToken()
+                        ? 'Loading Tools config and live inbox preview after page load…'
+                        : 'MAIL_ASSISTANT_TOOLS_TOKEN is not configured yet.',
+                    'user' => [],
+                    'token' => [],
+                    'mailboxes' => [],
+                ],
+                'logs' => $this->buildLogSummary($logLines),
+            ],
+            'imapAvailable' => function_exists('imap_open'),
+            'projectRoot' => ProjectPaths::root(),
+            'ajaxBase' => $this->requestBasePath(),
+            'deferredDashboard' => true,
+        ];
     }
 
     private function buildDashboardPayload(): array
@@ -437,6 +479,7 @@ class WebApp
             $defaults = (array) ($mailbox['defaults'] ?? []);
             $rules = array_values((array) ($mailbox['rules'] ?? []));
             $noMatchRules = array_values((array) (($defaults['generic_no_match_rules'] ?? null) ?: []));
+            $ignoredSenders = array_values((array) (($defaults['ignored_senders'] ?? null) ?: []));
 
             $mailboxes[] = [
                 'id' => (int) ($mailbox['id'] ?? 0),
@@ -461,11 +504,20 @@ class WebApp
                     'generic_no_match_instruction' => (string) ($defaults['generic_no_match_instruction'] ?? ''),
                     'generic_no_match_footer' => (string) ($defaults['generic_no_match_footer'] ?? ''),
                     'spam_score_reply_threshold' => $defaults['spam_score_reply_threshold'] ?? null,
+                    'ignored_senders' => array_map(function (array $sender): array {
+                        return [
+                            'id' => (int) ($sender['id'] ?? 0),
+                            'email' => (string) ($sender['email'] ?? ''),
+                            'label' => (string) (($sender['label'] ?? null) ?: ''),
+                            'notes' => (string) (($sender['notes'] ?? null) ?: ''),
+                        ];
+                    }, $ignoredSenders),
                     'subject_trim_prefixes' => array_values((array) ($defaults['subject_trim_prefixes'] ?? [])),
                 ],
                 'notes' => (string) ($mailbox['notes'] ?? ''),
                 'rule_count' => count($rules),
                 'no_match_rule_count' => count($noMatchRules),
+                'ignored_sender_count' => count($ignoredSenders),
                 'rules' => array_map(function (array $rule): array {
                     return [
                         'id' => (int) ($rule['id'] ?? 0),

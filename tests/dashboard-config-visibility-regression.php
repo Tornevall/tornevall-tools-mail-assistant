@@ -78,6 +78,12 @@ $config = [
             'generic_no_match_if' => 'If the message is an unsolicited sales pitch, we can decline.',
             'generic_no_match_instruction' => 'Decline politely and briefly.',
             'generic_no_match_footer' => 'Kind regards',
+            'ignored_senders' => [[
+                'id' => 77,
+                'email' => 'ignoreme@example.test',
+                'label' => 'Ignore Me <ignoreme@example.test>',
+                'notes' => 'Recurring noisy sender',
+            ]],
             'subject_trim_prefixes' => ['[SPAMASSASSIN]'],
             'generic_no_match_rules' => [[
                 'id' => 31,
@@ -156,6 +162,7 @@ assertSameValue(1, count((array) ($configSummary['mailboxes'] ?? [])), 'Dashboar
 assertSameValue('gpt-4o-mini', $configSummary['mailboxes'][0]['defaults']['generic_no_match_ai_model'] ?? null, 'Dashboard config summary should expose mailbox-level unmatched AI model settings.');
 assertSameValue('Ask for the missing order number.', $configSummary['mailboxes'][0]['rules'][0]['fallback_rule']['instruction'] ?? null, 'Dashboard config summary should expose readable per-rule fallback instruction details.');
 assertSameValue('Kind regards', $configSummary['mailboxes'][0]['no_match_rules'][0]['footer'] ?? null, 'Dashboard config summary should expose unmatched row footer/model/reasoning fields.');
+assertSameValue('ignoreme@example.test', $configSummary['mailboxes'][0]['defaults']['ignored_senders'][0]['email'] ?? null, 'Dashboard config summary should expose ignored sender rules from Tools config.');
 assertTrueValue(!empty($activitySummary), 'Dashboard activity summary should still list configured mailboxes even before any run has been saved.');
 assertSameValue('config_only', $activitySummary[0]['source'] ?? null, 'Configured mailboxes without a last run should appear as config-only activity cards.');
 assertSameValue('imap.example.test', $activitySummary[0]['imap']['host'] ?? null, 'Config-only activity cards should still expose mailbox connection context.');

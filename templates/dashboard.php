@@ -212,6 +212,7 @@
         'messageCopies' => $messageCopies ?? [],
         'ui' => $ui ?? [],
         'logLines' => $logLines,
+        'deferredDashboard' => !empty($deferredDashboard),
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
     const statusNode = document.getElementById('ajax-status');
     const alertsPanel = document.getElementById('alerts-panel');
@@ -567,6 +568,25 @@
         </article>
     `;
 
+    const renderIgnoredSenderCard = (sender) => `
+        <article class="rule-card">
+            <div class="section-head" style="margin-top:0;">
+                <div>
+                    <h3>${escapeHtml(sender.label || sender.email || 'Ignored sender')}</h3>
+                    <div class="muted">${escapeHtml(sender.email || '')}</div>
+                </div>
+                <div class="pill-row">
+                    <span class="pill pill-muted">ignored sender</span>
+                </div>
+            </div>
+            ${renderKvGrid([
+                { label: 'Label', value: sender.label || '' },
+                { label: 'Email', value: sender.email || '' },
+                { label: 'Notes', value: sender.notes || '' },
+            ].filter((entry) => String(entry.value || '').trim() !== ''))}
+        </article>
+    `;
+
     const renderConfig = (configSummary) => {
         if (!configSummaryPanel) return;
         const configData = getObject(configSummary);
@@ -595,6 +615,7 @@
                     <div class="stats-row">
                         <span class="stat-pill">rules ${escapeHtml(mailbox.rule_count || 0)}</span>
                         <span class="stat-pill">no-match rows ${escapeHtml(mailbox.no_match_rule_count || 0)}</span>
+                        <span class="stat-pill">ignored senders ${escapeHtml(mailbox.ignored_sender_count || 0)}</span>
                     </div>
                 </div>
                 ${renderKvGrid([
@@ -606,6 +627,7 @@
                     { label: 'No-match AI', value: (mailbox.defaults || {}).generic_no_match_ai_enabled ? 'Enabled' : 'Disabled' },
                     { label: 'No-match AI model', value: (mailbox.defaults || {}).generic_no_match_ai_model || '' },
                     { label: 'No-match reasoning', value: (mailbox.defaults || {}).generic_no_match_ai_reasoning_effort || '' },
+                    { label: 'Ignored sender count', value: Array.isArray((mailbox.defaults || {}).ignored_senders) ? (mailbox.defaults || {}).ignored_senders.length : '' },
                     { label: 'Reply spam threshold', value: (mailbox.defaults || {}).spam_score_reply_threshold ?? '' },
                     { label: 'Generic IF alias', value: (mailbox.defaults || {}).generic_no_match_if || '' },
                     { label: 'Generic footer alias', value: (mailbox.defaults || {}).generic_no_match_footer || '' },
@@ -628,8 +650,16 @@
                 ${Array.isArray(mailbox.no_match_rules) && mailbox.no_match_rules.length
                     ? `<div class="rule-list">${mailbox.no_match_rules.map(renderNoMatchRuleCard).join('')}</div>`
                     : '<div class="empty">No active unmatched fallback IF rows are visible for this mailbox.</div>'}
+                <div class="section-head">
+                    <h3 style="margin:0;">Ignored senders</h3>
+                    <div class="muted">Recurring sender emails the standalone runner will skip immediately for this mailbox.</div>
+                </div>
+                ${Array.isArray((mailbox.defaults || {}).ignored_senders) && (mailbox.defaults || {}).ignored_senders.length
+                    ? `<div class="rule-list">${(mailbox.defaults || {}).ignored_senders.map(renderIgnoredSenderCard).join('')}</div>`
+                    : '<div class="empty">No ignored senders are visible for this mailbox.</div>'}
                 ${renderJsonDetails('Matched rules (raw JSON)', mailbox.rules || [])}
                 ${renderJsonDetails('Unmatched fallback rows (raw JSON)', mailbox.no_match_rules || [])}
+                ${renderJsonDetails('Ignored senders (raw JSON)', (mailbox.defaults || {}).ignored_senders || [])}
             </section>
         `).join('')}`;
     };
@@ -811,6 +841,18 @@
     }
 
     applyDashboard(initialData);
+
+    if (initialData.deferredDashboard) {
+        setStatus('Loading Tools config and live inbox preview…');
+        request('dashboard')
+            .then((payload) => {
+                applyDashboard(payload.data ?? payload);
+                setStatus('Dashboard loaded.');
+            })
+            .catch((error) => {
+                setStatus(error instanceof Error ? error.message : 'Could not load the full dashboard.', true);
+            });
+    }
 })();
 </script>
 </body>

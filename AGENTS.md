@@ -2,7 +2,7 @@
 
 Project-local guide for `projects/tornevall-tools-mail-assistant`.
 
-Last synchronized: 2026-05-09
+Last synchronized: 2026-05-17
 
 ## Purpose
 
@@ -39,6 +39,7 @@ It is expected to:
 - `tests/run-lock-regression.php` - verifies a second runner invocation is rejected while another process already holds the run lock
 - `tests/subject-issue-id-regression.php` - verifies outgoing reply subjects reuse one stable issue-id tag instead of appending a new one on every reply
 - `tests/dashboard-config-visibility-regression.php` - verifies the dashboard still shows config-only mailbox cards before any saved run exists and that readable matched-rule / unmatched-row AI fields stay exposed in the config summary
+- `tests/ignored-sender-regression.php` - verifies mailbox-level ignored sender rules from Tools config really produce an immediate standalone skip decision for recurring sender emails
 - `tests/manual-reply-regression.php` - verifies operator-triggered manual replies reuse the same styled reply/transport pipeline and persist the chosen local rule assignment
 - `tests/quota-alert-regression.php` - verifies quota/billing failures become explicit runtime alerts and stop endless unmatched retries by marking the message seen for manual follow-up
 - `src/Support/MessageStateStore.php` - optional local message-history storage under `storage/state/message-state.json` when history mode is requested
@@ -87,6 +88,7 @@ It is expected to:
 - CLI/dry-run runs must now refuse to start when another process already holds the same assistant instance's local run lock; overlapping cron invocations should skip cleanly instead of double-processing unread mail.
 - `cron-run.sh` should also block overlapping wrapper-level cron starts before PHP begins, using a PID-aware shell lock with stale-lock cleanup so operators can see which process currently owns the cron wrapper lock.
 - The dashboard's config tab should keep readable matched-rule rows, fallback-rule details, and unmatched AI/IF rows visible so operators do not have to reverse-engineer the raw JSON to understand what Tools actually sent to the standalone runner.
+- The same dashboard/config path should now also keep mailbox-level ignored sender rows visible, because operators may add those ignores from Tools admin and then expect the standalone runner to stop creating new follow-up cases for those sender emails immediately.
 - Runtime alert banners should stay prominent for AI quota/billing failures and Tools-side daily AI budget exhaustion/low-budget states when that metadata is present in config or the latest run summary.
 - Mailbox credentials live in Tools admin and are fetched over the bearer-token config endpoint; local storage is
   limited to `.env`, sessions, logs, last-run summaries, and optional message copies in `storage/`.

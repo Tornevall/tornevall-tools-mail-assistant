@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.3.46 - 2026-05-18
+
+- The standalone web dashboard now renders a lightweight shell first and loads the heavier Tools config + live unread IMAP preview immediately after page paint, so logging in no longer has to wait for the full dashboard build before the page becomes visible.
+- Multipart inbound mail parsing now prefers the richest readable text/HTML part instead of blindly keeping the first non-empty MIME part, which fixes cases where some messages previously lost most of their visible body content because a short wrapper/stub part won over the real message body.
+- Added `tests/dashboard-fast-shell-regression.php` to keep the deferred first-render behavior covered, while the existing HTML/body and case-sync regressions remain green.
+
 ## 0.3.45 - 2026-05-09
 
 - Follow-up cases that were handed over into Tools as centralized `needs_attention` threads can now be completed from the threaded Tools admin page instead of only from the standalone dashboard/tool, because Tools now has its own instruction field, AI-draft action, editable reply body, and direct send-through-Tools flow.

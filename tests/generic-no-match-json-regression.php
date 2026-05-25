@@ -31,7 +31,7 @@ final class QueueingGenericNoMatchToolsApiClient extends ToolsApiClient
             'payload' => $payload,
         ];
 
-        if ($path !== '/ai/socialgpt/respond') {
+        if ($path !== '/ai/internal/respond') {
             throw new RuntimeException('Unexpected request path: ' . $path);
         }
 

@@ -25,6 +25,8 @@ It is expected to:
 - `cron-run.sh` - shell wrapper for cron
 - `public/index.php` - web entrypoint
 - `src/Tools/ToolsApiClient.php` - Tools config + AI HTTP client
+  - AI calls from there now go to `POST /api/ai/internal/respond` with `client_slug=mail_support_assistant_standalone`
+  - `MAIL_ASSISTANT_TOOLS_OPENAI_TOKEN` is the dedicated bearer token knob for that internal OpenAI path; it still falls back to `MAIL_ASSISTANT_TOOLS_TOKEN` when the dedicated token is not configured yet
 - `tests/tools-case-sync-regression.php` - verifies processed standalone message outcomes are synced back into the new Tools-side support case store
 - `tests/tools-case-sync-request-regression.php` - verifies Tools case-sync payloads are UTF-8-safe, trimmed to the live API validation limits, strip empty selected-rule placeholders like `selected_rule_id=0`, and keep field-level 422 validation details in the standalone warning text
 - `tests/unanswered-report-regression.php` - verifies the optional unanswered-message summary report is emitted when enabled and pending messages exist

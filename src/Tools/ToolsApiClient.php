@@ -8,17 +8,24 @@ use RuntimeException;
 
 class ToolsApiClient
 {
-     private const CLIENT_VERSION = '0.3.46';
+     private const CLIENT_VERSION = '0.3.47';
+    private const INTERNAL_OPENAI_PATH = '/ai/internal/respond';
+    private const INTERNAL_OPENAI_CLIENT_SLUG = 'mail_support_assistant_standalone';
 
     private string $baseUrl;
     private string $token;
     private string $mailToken;
+    private string $openAiToken;
 
     public function __construct(?string $baseUrl = null, ?string $token = null)
     {
         $this->baseUrl = rtrim((string) ($baseUrl ?: Env::get('MAIL_ASSISTANT_TOOLS_BASE_URL', 'https://tools.tornevall.net/api')), '/');
         $this->token = trim((string) ($token ?: Env::get('MAIL_ASSISTANT_TOOLS_TOKEN', '')));
         $this->mailToken = trim((string) Env::get('MAIL_ASSISTANT_TOOLS_MAIL_TOKEN', ''));
+        $this->openAiToken = trim((string) Env::get('MAIL_ASSISTANT_TOOLS_OPENAI_TOKEN', ''));
+        if ($this->openAiToken === '') {
+            $this->openAiToken = $this->token;
+        }
     }
 
     public function getBaseUrl(): string
@@ -134,6 +141,7 @@ class ToolsApiClient
         $userPrompt = implode("\n", $userPromptLines);
 
         $payload = [
+            'client_slug' => self::INTERNAL_OPENAI_CLIENT_SLUG,
             'context' => trim(implode("\n", $contextLines)),
             'user_prompt' => $userPrompt,
             'modifier' => 'short',
@@ -233,6 +241,7 @@ class ToolsApiClient
         ];
 
         $payload = [
+            'client_slug' => self::INTERNAL_OPENAI_CLIENT_SLUG,
             'context' => trim(implode("\n", $contextLines)),
             'user_prompt' => $userPrompt,
             'modifier' => 'short',
@@ -328,6 +337,7 @@ class ToolsApiClient
         ];
 
         $payload = [
+            'client_slug' => self::INTERNAL_OPENAI_CLIENT_SLUG,
             'context' => trim(implode("\n", $contextLines)),
             'user_prompt' => trim($userPrompt),
             'modifier' => 'short',
@@ -656,7 +666,7 @@ class ToolsApiClient
             $attempt++;
 
             try {
-                return $this->request('POST', '/ai/socialgpt/respond', $payload);
+                return $this->request('POST', self::INTERNAL_OPENAI_PATH, $payload, $this->openAiToken);
             } catch (RuntimeException $e) {
                 $lastException = $e;
                 if (!$this->shouldRetryAiException($e) || $attempt >= $maxAttempts) {

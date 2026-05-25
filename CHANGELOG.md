@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.3.47 - 2026-05-25
+
+- AI-enabled standalone Mail Support Assistant replies now go through Tools' dedicated internal OpenAI gateway `POST /api/ai/internal/respond` with `client_slug=mail_support_assistant_standalone` instead of reusing the SocialGPT endpoint.
+- A separate `MAIL_ASSISTANT_TOOLS_OPENAI_TOKEN` can now be used for that OpenAI-only path so the standalone runtime can keep its own unique Tools OpenAI token without reusing the broader config/case-sync token.
+
 ## 0.3.46 - 2026-05-18
 
 - The standalone web dashboard now renders a lightweight shell first and loads the heavier Tools config + live unread IMAP preview immediately after page paint, so logging in no longer has to wait for the full dashboard build before the page becomes visible.

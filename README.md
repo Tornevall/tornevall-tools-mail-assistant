@@ -228,7 +228,9 @@ Rules can decide per message whether AI is enabled.
 - The selected rule and all competing matches are now recorded in local run/message-state diagnostics so collisions such as a broad Gmail rule vs a more specific copyright rule are visible afterwards.
 
 - If a rule has `ai_enabled=false`, the client uses the static template text only.
-- If a rule has `ai_enabled=true`, the client calls Tools' `POST /api/ai/socialgpt/respond` with the same personal token and forwards that rule's responder/persona/custom instruction/model/reasoning as explicit one-request overrides.
+- If a rule has `ai_enabled=true`, the client now calls Tools' dedicated internal OpenAI gateway `POST /api/ai/internal/respond` with `client_slug=mail_support_assistant_standalone`.
+- That request should use a dedicated `provider_tools_openai` bearer token (`MAIL_ASSISTANT_TOOLS_OPENAI_TOKEN`). If that env key is missing, the client falls back to `MAIL_ASSISTANT_TOOLS_TOKEN` for backwards compatibility.
+- Rule-level responder/persona/custom instruction/model/reasoning values are still forwarded as explicit one-request overrides on top of the centralized client profile configured in `/admin/openai`.
 - For AI-enabled matched rules, the static template is now only a fallback if the AI call fails or returns an empty/non-usable response.
 - AI requests now default to a primary model (`gpt-5.4`) and retry once with a fallback model (`o4`) if the primary call fails **or** if the primary request returns an empty reply body.
 - Rate-limited AI failures (`429` / Too Many Attempts) are now retried automatically by the standalone client before it gives up on the AI path.

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## Unreleased
+
+- Configure daily Dependabot checks for composer with grouped security updates.
+- Document private vulnerability reporting in SECURITY.md. No runtime, dependency constraints or release versions changed.
+
 ## 0.3.47 - 2026-05-25
 
 - AI-enabled standalone Mail Support Assistant replies now go through Tools' dedicated internal OpenAI gateway `POST /api/ai/internal/respond` with `client_slug=mail_support_assistant_standalone` instead of reusing the SocialGPT endpoint.
